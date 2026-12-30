@@ -1,0 +1,128 @@
+{
+    "order": ["11.02", "6.10", "6.01", "5.03", "4.04", "2.11", "2.02", "1.14", "0.49", "0"],
+    "data": {
+        "11.02": {
+            "unreal_engine": "5.3",
+            "umodel": null,
+            "fmodel": "GAME_UE5_3",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "InstancedStaticMeshComponent.HasExtraBytes": true,
+                "ShaderMap.HasExtraBytes": true
+            }
+        },
+        "6.10": {
+            "unreal_engine": "4.27",
+            "umodel": "valorant-ue4.27",
+            "fmodel": "GAME_UE4_27",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "PackageFileSummary.HasExtraBytes": true,
+                "PositionVertexBuffer.HasPrecisionFlag": true,
+                "PositionVertexBuffer.HasInlineBounds": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "6.01": {
+            "unreal_engine": "4.26",
+            "umodel": "valorant-ue4.26-6.01+",
+            "fmodel": "GAME_UE4_26",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "PackageFileSummary.HasExtraBytes": true,
+                "PositionVertexBuffer.HasPrecisionFlag": true,
+                "PositionVertexBuffer.HasInlineBounds": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "5.03": {
+            "unreal_engine": "4.26",
+            "umodel": "valorant-ue4.26",
+            "fmodel": "GAME_UE4_26",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "PackageFileSummary.HasExtraBytes": true,
+                "PositionVertexBuffer.HasPrecisionFlag": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "4.04": {
+            "unreal_engine": "4.25",
+            "umodel": "valorant-ue4.25-4.04+",
+            "fmodel": "GAME_UE4_25",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "PackageFileSummary.HasExtraBytes": true,
+                "PositionVertexBuffer.HasPrecisionFlag": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "2.11": {
+            "unreal_engine": "4.25",
+            "umodel": "valorant-ue4.25",
+            "fmodel": "GAME_UE4_25",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "PackageFileSummary.HasExtraBytes": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "2.02": {
+            "unreal_engine": "4.24",
+            "umodel": "valorant-ue4.24-2.02+",
+            "fmodel": "GAME_UE4_24",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "PackageFileSummary.HasExtraBytes": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "1.14": {
+            "unreal_engine": "4.24",
+            "umodel": "ue4.24",
+            "fmodel": "GAME_UE4_24",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "0.49": {
+            "unreal_engine": "4.23",
+            "umodel": "ue4.23",
+            "fmodel": "GAME_UE4_23",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        },
+        "0": {
+            "unreal_engine": "4.22",
+            "umodel": "ue4.22",
+            "fmodel": "GAME_UE4_22",
+            "fmodel_options": {
+                "ReflectionCaptureData.HasExtraArray": true,
+                "LightComponent.HasExtraBytes": true,
+                "MaterialInstance.HasExtraBytes": true,
+                "Vector_NetQuantize_AsStruct": true
+            }
+        }
+    }
+}

@@ -1,0 +1,21 @@
+# Copy to ~/.config/valarchive/config.toml (Linux/WSL) or %APPDATA%\valarchive\config.toml (Windows),
+# or point VALARCHIVE_CONFIG at it. Every field can also be overridden with VALARCHIVE_<KEY>.
+
+# Root folder holding manifests/, cache/, mounts/
+# Windows: "F:/game_files/valorant" | WSL: "/mnt/f/game_files/valorant" | Linux/Docker: "/data/valorant"
+archive_dir = "/mnt/f/game_files/valorant"
+
+# Folder holding manifests.json, consoles.json and ue_versions.json (default: data/ in this repository)
+# index_dir = "/path/to/ValorantArchive/data"
+
+# Folder containing rman-warmup, rman-mount, rman-dl, rman-ls, rman-bl (empty = search PATH)
+# Windows: "F:/tooling/rman" | WSL: "/mnt/f/tooling/rman" | Linux/Docker: "/usr/local/bin"
+rman_dir = "/mnt/f/tooling/rman"
+
+cdn_url = "https://valorant.secure.dyn.riotcdn.net/channels/public"
+cache_limit_gb = 64
+cache_buffer_mb = 256
+cdn_workers = 64
+cdn_retries = 8
+index_workers = 4
+include_console = true

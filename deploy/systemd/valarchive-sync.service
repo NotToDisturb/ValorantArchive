@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync VALORANT archive (index, manifests, bundles)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/valarchive sync
+StandardOutput=journal
+StandardError=journal

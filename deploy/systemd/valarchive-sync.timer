@@ -1,0 +1,12 @@
+# NOT enabled automatically. To enable under systemd user session:
+#   cp deploy/systemd/valarchive-sync.* ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now valarchive-sync.timer
+[Unit]
+Description=Weekly VALORANT archive sync
+
+[Timer]
+OnCalendar=Wed *-*-* 06:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

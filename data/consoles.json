@@ -1,0 +1,308 @@
+[
+    {
+        "manifest": "DCA56418E5270731",
+        "branch": "release",
+        "version": "13.06.00.5590001",
+        "date": "",
+        "upload_timestamp": 1790636126,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "D5FD9CA30BA9F6FE",
+        "branch": "release",
+        "version": "13.06.00.5590001",
+        "date": "",
+        "upload_timestamp": 1790636126,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "2DE0F640CE080EAE",
+        "branch": "release",
+        "version": "13.06.00.5574446",
+        "date": "",
+        "upload_timestamp": 1790289875,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "0B6592CDC24BB743",
+        "branch": "release",
+        "version": "13.06.00.5574446",
+        "date": "",
+        "upload_timestamp": 1790289874,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "D46F241768531C9D",
+        "branch": "release",
+        "version": "13.01.00.5054966",
+        "date": "",
+        "upload_timestamp": 1784068649,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "C5E4966E665C84F6",
+        "branch": "release",
+        "version": "13.01.00.5054966",
+        "date": "",
+        "upload_timestamp": 1784068649,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "F013ABBC6F573978",
+        "branch": "release",
+        "version": "13.00.00.4928912",
+        "date": "",
+        "upload_timestamp": 1782229171,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "B569FD024AB088C6",
+        "branch": "release",
+        "version": "13.00.00.4928912",
+        "date": "",
+        "upload_timestamp": 1782229170,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "031DB50BDB011D89",
+        "branch": "release",
+        "version": "12.10.00.4791598",
+        "date": "",
+        "upload_timestamp": 1780353454,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "EDD158BC295AEDF7",
+        "branch": "release",
+        "version": "12.10.00.4791598",
+        "date": "",
+        "upload_timestamp": 1780353454,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "BAF20A79751BFA5D",
+        "branch": "release",
+        "version": "12.09.00.4697179",
+        "date": "",
+        "upload_timestamp": 1778828161,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "F3651D5ADDC16E05",
+        "branch": "release",
+        "version": "12.09.00.4697179",
+        "date": "",
+        "upload_timestamp": 1778828161,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "B09B5C9452AF4F04",
+        "branch": "release",
+        "version": "12.03.00.4322591",
+        "date": "",
+        "upload_timestamp": 1772147078,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "5B7C19163EE7F8A9",
+        "branch": "release",
+        "version": "12.03.00.4322591",
+        "date": "",
+        "upload_timestamp": 1772147078,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "A5E5CF66CA8BCB70",
+        "branch": "release",
+        "version": "12.01.00.4211771",
+        "date": "",
+        "upload_timestamp": 1769126123,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "224E14AF2C211439",
+        "branch": "release",
+        "version": "12.01.00.4211771",
+        "date": "",
+        "upload_timestamp": 1769126123,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "914752B86F75B200",
+        "branch": "release",
+        "version": "12.00.00.4183428",
+        "date": "",
+        "upload_timestamp": 1768435290,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "2A8D0EE6E626123F",
+        "branch": "release",
+        "version": "12.00.00.4183428",
+        "date": "",
+        "upload_timestamp": 1768435290,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "6E45ECF2EF565857",
+        "branch": "release",
+        "version": "11.02.00.3708969",
+        "date": "",
+        "upload_timestamp": 1755036834,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "D668BCAE261A8B59",
+        "branch": "release",
+        "version": "11.02.00.3708969",
+        "date": "",
+        "upload_timestamp": 1755036834,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "A889B03D24C8FB1F",
+        "branch": "release",
+        "version": "11.00.00.3635925",
+        "date": "",
+        "upload_timestamp": 1752703459,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "F089339A1B1A7DAB",
+        "branch": "release",
+        "version": "11.00.00.3635925",
+        "date": "",
+        "upload_timestamp": 1752703459,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "F748D14EABF432BF",
+        "branch": "release",
+        "version": "10.10.00.3556802",
+        "date": "",
+        "upload_timestamp": 1748989521,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "D79F5AD5474A8087",
+        "branch": "release",
+        "version": "10.10.00.3556802",
+        "date": "",
+        "upload_timestamp": 1748989521,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "AE7A29FE8302FA22",
+        "branch": "release",
+        "version": "10.08.00.3474329",
+        "date": "",
+        "upload_timestamp": 1746569461,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "805E696F6A9EE0F7",
+        "branch": "release",
+        "version": "10.08.00.3474329",
+        "date": "",
+        "upload_timestamp": 1746569460,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "E6A9042CEFED0CD3",
+        "branch": "release",
+        "version": "10.07.00.3434946",
+        "date": "",
+        "upload_timestamp": 1745276450,
+        "release_timestamp": 0,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "F6AFEC7AABC7883F",
+        "branch": "release",
+        "version": "10.07.00.3434946",
+        "date": "",
+        "upload_timestamp": 1745276450,
+        "release_timestamp": 0,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "380122F454606E73",
+        "branch": "release",
+        "version": "09.08.00.2916535",
+        "date": "",
+        "upload_timestamp": 1729903282,
+        "release_timestamp": 1729903296,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "A89DE5AF176B0FB2",
+        "branch": "release",
+        "version": "09.08.00.2916535",
+        "date": "",
+        "upload_timestamp": 1729903280,
+        "release_timestamp": 1729903293,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "19E3BE2A0AB07A63",
+        "branch": "release",
+        "version": "09.05.00.2809642",
+        "date": "",
+        "upload_timestamp": 1726194300,
+        "release_timestamp": 1726194350,
+        "platform": "playstation5"
+    },
+    {
+        "manifest": "25C2EBD7A3497AEF",
+        "branch": "release",
+        "version": "09.05.00.2809642",
+        "date": "",
+        "upload_timestamp": 1726194301,
+        "release_timestamp": 1726194345,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "6DDFC9472D91BEF3",
+        "branch": "release",
+        "version": "09.03.00.2749390",
+        "date": "",
+        "upload_timestamp": 1724202686,
+        "release_timestamp": 1724354791,
+        "platform": "xboxseriesx"
+    },
+    {
+        "manifest": "BAD802A436DA981D",
+        "branch": "release",
+        "version": "09.03.00.2749390",
+        "date": "",
+        "upload_timestamp": 1724202685,
+        "release_timestamp": 1724354788,
+        "platform": "playstation5"
+    }
+]

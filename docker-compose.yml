@@ -1,0 +1,20 @@
+# Adjust the host paths before running.
+services:
+  valarchive:
+    build: .
+    image: valarchive:local
+    environment:
+      VALARCHIVE_ARCHIVE_DIR: /data/valorant
+      VALARCHIVE_INDEX_DIR: /data/index
+      VALARCHIVE_RMAN_DIR: /usr/local/bin
+      VALARCHIVE_CDN_WORKERS: "64"
+    volumes:
+      - /path/to/valorant:/data/valorant
+      - ./data:/data/index
+    # Uncomment for `valarchive mount` inside the container (FUSE3)
+    # devices:
+    #   - /dev/fuse:/dev/fuse
+    # cap_add:
+    #   - SYS_ADMIN
+    # security_opt:
+    #   - apparmor:unconfined

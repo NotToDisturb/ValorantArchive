@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "valorant-archive"
+version = "0.1.0"
+description = "CLI for indexing, downloading, verifying, mounting, and diffing archived VALORANT builds."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.7",
+    "rich>=13.7",
+    "typer>=0.12",
+]
+
+[project.scripts]
+valarchive = "valorant_archive.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/valorant_archive"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

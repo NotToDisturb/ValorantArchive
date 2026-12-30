@@ -1,0 +1,45 @@
+name: Update index
+
+on:
+  workflow_dispatch:
+  # Disabled by default. Uncomment below when ready to enable automatic weekly runs:
+  # schedule:
+  #   - cron: "0 6 * * 3"
+
+permissions:
+  contents: write
+
+jobs:
+  update-index:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Download latest rman tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo moonshadow565/rman --pattern rman.zip --dir $env:RUNNER_TEMP
+          Expand-Archive -Path "$env:RUNNER_TEMP\rman.zip" -DestinationPath "$env:RUNNER_TEMP\rman" -Force
+          $rmanDl = Get-ChildItem "$env:RUNNER_TEMP\rman" -Recurse -Filter "rman-dl.exe" | Select-Object -First 1
+          "VALARCHIVE_RMAN_DIR=$($rmanDl.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Refresh manifests.json and consoles.json
+        run: uv run valarchive index
+
+      - name: Commit and push if changed
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/manifests.json data/consoles.json
+          if git diff --cached --quiet; then
+            echo "No new manifests found."
+            exit 0
+          fi
+          latest=$(python -c "import json; print(json.load(open('data/manifests.json'))[0]['version'])")
+          git commit -m "Update manifests up to ${latest}"
+          git push
