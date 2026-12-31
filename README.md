@@ -52,7 +52,7 @@ valarchive info 13.11        # Look up a version or manifest ID
 valarchive sync --dry-run    # Preview index and manifest updates
 valarchive sync              # Update the index, manifests and bundles
 valarchive verify            # Check cache parts, manifest headers and the index
-valarchive mount 13.11       # Mount a build read-only until Enter or Ctrl+C
+valarchive mount 08.08 13.11 # Mount one or more builds read-only until Enter or Ctrl+C
 valarchive diff 13.10 13.11  # Compare files and bundles between two builds
 ```
 
@@ -61,8 +61,9 @@ A full archive is large: over 460 GB as of version 13.11.
 ### Mounting for FModel
 
 On Windows and WSL, `mount` gives the build a temporary drive letter, `V:` if it is free, and prints the path to paste
-into FModel, such as `V:\13.11\ShooterGame\Content\Paks`. FModel refuses mounts inside a normal folder, and it saves its
-settings per path, so the path includes the game version.
+into FModel, such as `V:\13.11\ShooterGame\Content\Paks`. Pass multiple versions (`valarchive mount 08.08 13.11`) to
+mount them together on the same drive. FModel refuses mounts inside a normal folder, and it saves its settings per path,
+so each build gets its own version folder.
 
 `--drive X` picks the letter. `--no-drive` mounts in the archive's `mounts` folder instead.
 The letter is freed on unmount, and when the terminal closes. If `valarchive` itself is killed, the letter stays until you end

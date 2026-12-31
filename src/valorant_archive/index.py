@@ -6,7 +6,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 from urllib.request import Request, urlopen
 
 USER_AGENT = "valarchive/0.1"
@@ -208,6 +208,37 @@ def mount_folder_name(target: ResolvedTarget) -> str:
     """Name a mounted build '13.11', so FModel keeps separate settings per game version."""
     version = target.entry.get("version", "") if target.entry else ""
     return ".".join(version.split(".")[:2]) or target.manifest_id
+
+
+def mount_folder_names(targets: Sequence[ResolvedTarget]) -> list[str]:
+    """Return unique folder names for mounted builds, keeping short '13.11' names unless they collide."""
+    base = [mount_folder_name(t) for t in targets]
+    counts: dict[str, int] = {}
+    for name in base:
+        counts[name] = counts.get(name, 0) + 1
+
+    # Disambiguate colliding short versions (e.g. two 08.08 builds) with the full version string
+    resolved = [
+        (t.entry.get("version") or name) if counts[name] > 1 and t.entry else name
+        for t, name in zip(targets, base)
+    ]
+    resolved_counts: dict[str, int] = {}
+    for name in resolved:
+        resolved_counts[name] = resolved_counts.get(name, 0) + 1
+
+    # If even the full version collides (e.g. different branch or platform), append the manifest ID
+    final: list[str] = []
+    seen: set[str] = set()
+    for t, name in zip(targets, resolved):
+        cand = f"{name}-{t.manifest_id}" if resolved_counts[name] > 1 else name
+        if cand in seen:
+            idx = 2
+            while f"{cand}-{idx}" in seen:
+                idx += 1
+            cand = f"{cand}-{idx}"
+        seen.add(cand)
+        final.append(cand)
+    return final
 
 
 class ManifestIndex:

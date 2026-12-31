@@ -17,6 +17,7 @@ from valorant_archive.index import (
     ResolvedTarget,
     find_pak_folder,
     mount_folder_name,
+    mount_folder_names,
     parse_shipping_version,
     read_manifest_id,
 )
@@ -280,3 +281,54 @@ def test_mount_folder_name() -> None:
 def test_mount_rejects_drive_with_no_drive() -> None:
     res = CliRunner().invoke(app, ["mount", "13.11", "--drive", "X", "--no-drive"])
     assert res.exit_code == 1
+
+
+def test_mount_folder_names_disambiguates_collisions() -> None:
+    path = Path("x.manifest")
+    distinct = [
+        ResolvedTarget("A", path, {"version": "08.08.00.2493420"}),
+        ResolvedTarget("B", path, {"version": "13.11.00.6022148"}),
+    ]
+    assert mount_folder_names(distinct) == ["08.08", "13.11"]
+
+    same_minor = [
+        ResolvedTarget("A", path, {"version": "08.08.00.2493420"}),
+        ResolvedTarget("B", path, {"version": "08.08.00.2471014"}),
+        ResolvedTarget("C", path, {"version": "13.11.00.6022148"}),
+    ]
+    assert mount_folder_names(same_minor) == ["08.08.00.2493420", "08.08.00.2471014", "13.11"]
+
+    same_full = [
+        ResolvedTarget("ID1", path, {"version": "13.06.00.5590001"}),
+        ResolvedTarget("ID2", path, {"version": "13.06.00.5590001"}),
+    ]
+    assert mount_folder_names(same_full) == ["13.06.00.5590001-ID1", "13.06.00.5590001-ID2"]
+
+
+def test_mount_prefixed_passes_multiple_manifests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from valorant_archive.config import ArchiveConfig
+    from valorant_archive.rman import RmanRunner, ToolBinary
+
+    m1 = tmp_path / "a.manifest"
+    m2 = tmp_path / "b.manifest"
+    m1.write_bytes(b"RMAN1")
+    m2.write_bytes(b"RMAN2")
+
+    captured: dict = {}
+
+    def fake_mount(self, manifest_path, target, extra_args=()):
+        captured["names"] = [p.name for p in manifest_path]
+        captured["contents"] = [p.read_bytes() for p in manifest_path]
+        captured["target"] = target
+        captured["extra_args"] = list(extra_args)
+        return None, ToolBinary(Path("rman-mount.exe"), True)
+
+    monkeypatch.setattr(RmanRunner, "mount", fake_mount)
+    runner = RmanRunner(ArchiveConfig(archive_dir=tmp_path, index_dir=tmp_path))
+    runner.mount_prefixed([(m1, "08.08"), (m2, "13.11")], "V:")
+    assert captured == {
+        "names": ["08.08.manifest", "13.11.manifest"],
+        "contents": [b"RMAN1", b"RMAN2"],
+        "target": "V:",
+        "extra_args": ["--with-prefix"],
+    }

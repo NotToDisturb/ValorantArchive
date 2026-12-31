@@ -314,23 +314,37 @@ class RmanRunner:
         )
         return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
-    def mount_drive(
-        self, manifest_path: Path, drive: str, folder: str
+    def mount_prefixed(
+        self, builds: Sequence[tuple[Path, str]], target: Path | str
     ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
-        """Mount a build at <drive>\\<folder>. Windows frees the letter when rman-mount ends, even if it crashes.
+        """Mount one or more builds at <target>\\<folder>. Windows frees a drive letter when rman-mount ends.
 
         FModel refuses folder links, but the root of a drive is not one.
         """
+        if not builds:
+            raise ValueError("At least one build is required")
         with tempfile.TemporaryDirectory(prefix="valarchive_mount_") as tmp:
-            # --with-prefix names the folder after the manifest file
-            named = Path(tmp) / f"{folder}.manifest"
-            shutil.copyfile(manifest_path, named)
-            return self.mount(named, drive, extra_args=["--with-prefix"])
+            # --with-prefix names each top-level folder after its manifest file
+            named_paths: list[Path] = []
+            for manifest_path, folder in builds:
+                named = Path(tmp) / f"{folder}.manifest"
+                shutil.copyfile(manifest_path, named)
+                named_paths.append(named)
+            return self.mount(named_paths, target, extra_args=["--with-prefix"])
+
+    def mount_drive(
+        self, manifest_path: Path, drive: str, folder: str
+    ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
+        """Mount a single build at <drive>\\<folder>."""
+        return self.mount_prefixed([(manifest_path, folder)], drive)
 
     def mount(
-        self, manifest_path: Path, target: Path | str, extra_args: Sequence[str] = ()
+        self, manifest_path: Path | Sequence[Path], target: Path | str, extra_args: Sequence[str] = ()
     ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
-        """Mount a build at a folder, or at a Windows drive given as text such as 'V:'."""
+        """Mount one or more builds at a folder, or at a Windows drive given as text such as 'V:'."""
+        paths = [manifest_path] if isinstance(manifest_path, Path) else list(manifest_path)
+        if not paths:
+            raise ValueError("At least one manifest path is required")
         active = CacheLock.read_active(self.cfg.lock_file)
         if active is not None:
             raise CacheLockedError(
@@ -351,7 +365,7 @@ class RmanRunner:
             "--cache-readonly",
             *extra_args,
             output_arg,
-            to_tool_path(manifest_path, tool.is_windows_exe),
+            *(to_tool_path(p, tool.is_windows_exe) for p in paths),
         ]
         kwargs: dict = {
             "stderr": subprocess.PIPE,

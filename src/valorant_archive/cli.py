@@ -22,7 +22,7 @@ from valorant_archive.config import (
     render_config_toml,
 )
 from valorant_archive.engine import get_engine_settings
-from valorant_archive.index import ManifestIndex, find_pak_folder, mount_folder_name, parse_shipping_version
+from valorant_archive.index import ManifestIndex, find_pak_folder, mount_folder_names, parse_shipping_version
 from valorant_archive.ops import (
     SHIPPING_EXE_REL,
     rename_manifest,
@@ -472,22 +472,31 @@ def ue(
 
 @app.command()
 def mount(
-    target: Annotated[str, typer.Argument(help="Version (e.g. 13.11), manifest ID, or .manifest path.")],
+    targets: Annotated[
+        list[str],
+        typer.Argument(help="One or more versions (e.g. 08.08 13.11), manifest IDs, or .manifest paths."),
+    ],
     cfg_path: ConfigOpt = None,
     branch: Annotated[Optional[str], typer.Option("--branch", "-b")] = None,
     platform_filter: Annotated[Optional[str], typer.Option("--platform", "-p")] = None,
     drive: Annotated[Optional[str], typer.Option("--drive", "-d", help="Drive letter to use, e.g. X.")] = None,
     no_drive: Annotated[bool, typer.Option("--no-drive", help="Mount in the archive's mounts folder.")] = False,
 ) -> None:
-    """Mount an archived build read-only until Enter or Ctrl+C. On Windows and WSL it gets a temporary drive."""
+    """Mount one or more archived builds read-only until Enter or Ctrl+C. On Windows and WSL they share one drive."""
     if drive and no_drive:
         err_console.print("[red]Use either --drive or --no-drive.[/red]")
         raise typer.Exit(1)
 
     cfg, _ = _get_cfg(cfg_path)
     idx = ManifestIndex(cfg.manifests_json, cfg.consoles_json)
+    resolved_list = []
+    seen_ids: set[str] = set()
     try:
-        resolved = idx.resolve(target, cfg.manifests_dir, branch=branch, platform=platform_filter)
+        for target in targets:
+            res = idx.resolve(target, cfg.manifests_dir, branch=branch, platform=platform_filter)
+            if res.manifest_id not in seen_ids:
+                seen_ids.add(res.manifest_id)
+                resolved_list.append(res)
     except (LookupError, FileNotFoundError) as exc:
         err_console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
@@ -499,30 +508,57 @@ def mount(
 
     runner = RmanRunner(cfg)
     mount_path: Path | None = None
+    folders = mount_folder_names(resolved_list)
     try:
         use_drive = runner.find_binary("rman-mount").is_windows_exe and not no_drive
         if drive and not use_drive:
             raise ValueError("Drive letters need the Windows rman-mount.exe")
-        pak_folder = find_pak_folder(path for _, path, _ in runner.list_files(resolved.manifest_path))
+        pak_folders = [
+            find_pak_folder(path for _, path, _ in runner.list_files(r.manifest_path)) for r in resolved_list
+        ]
         if use_drive:
             letter = pick_drive(drive, used_drives())
-            folder = mount_folder_name(resolved)
-            proc, tool = runner.mount_drive(resolved.manifest_path, letter, folder)
-            root = f"{letter}\\{folder}"
+            builds = [(r.manifest_path, folder) for r, folder in zip(resolved_list, folders)]
+            proc, tool = runner.mount_prefixed(builds, letter)
+            mount_root = letter
+            roots = [f"{letter}\\{folder}" for folder in folders]
+        elif len(resolved_list) == 1:
+            mount_path = cfg.mounts_dir / resolved_list[0].manifest_id
+            proc, tool = runner.mount(resolved_list[0].manifest_path, mount_path)
+            mount_root = to_tool_path(mount_path, tool.is_windows_exe)
+            roots = [mount_root]
         else:
-            mount_path = cfg.mounts_dir / resolved.manifest_id
-            proc, tool = runner.mount(resolved.manifest_path, mount_path)
-            root = to_tool_path(mount_path, tool.is_windows_exe)
+            dir_name = "_".join(folders[:3]) if len(folders) <= 3 else f"{'_'.join(folders[:3])}+{len(folders) - 3}"
+            mount_path = cfg.mounts_dir / dir_name
+            builds = [(r.manifest_path, folder) for r, folder in zip(resolved_list, folders)]
+            proc, tool = runner.mount_prefixed(builds, mount_path)
+            mount_root = to_tool_path(mount_path, tool.is_windows_exe)
+            sep = "\\" if tool.is_windows_exe else "/"
+            roots = [f"{mount_root}{sep}{folder}" for folder in folders]
     except (CacheLockedError, RuntimeError, ValueError, OSError, subprocess.CalledProcessError) as exc:
         err_console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
 
-    ver_label = resolved.entry.get("version", "") if resolved.entry else ""
-    console.print(f"[green]Mounted[/green] {resolved.manifest_id} {ver_label} at {root}")
-    if pak_folder:
-        console.print("Path for FModel:")
-        separator = "\\" if tool.is_windows_exe else "/"
-        typer.echo(separator.join([root, *pak_folder.split("/")]))
+    if len(resolved_list) == 1:
+        res = resolved_list[0]
+        ver_label = res.entry.get("version", "") if res.entry else ""
+        console.print(f"[green]Mounted[/green] {res.manifest_id} {ver_label} at {roots[0]}")
+    else:
+        console.print(f"[green]Mounted[/green] {len(resolved_list)} builds at {mount_root}")
+        for res, root in zip(resolved_list, roots):
+            ver_label = res.entry.get("version", "") if res.entry else ""
+            console.print(f"  {res.manifest_id} {ver_label} -> {root}")
+
+    separator = "\\" if tool.is_windows_exe else "/"
+    fmodel_paths = [
+        separator.join([root, *pak.split("/")])
+        for root, pak in zip(roots, pak_folders)
+        if pak
+    ]
+    if fmodel_paths:
+        console.print("Path for FModel:" if len(fmodel_paths) == 1 else "Paths for FModel:")
+        for path in fmodel_paths:
+            typer.echo(path)
     if tool.is_windows_exe and os.name != "nt":
         console.print("[dim]Windows apps can see it, WSL can't.[/dim]")
     try:
