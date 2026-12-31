@@ -6,7 +6,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 from urllib.request import Request, urlopen
 
 USER_AGENT = "valarchive/0.1"
@@ -32,6 +32,7 @@ WINDOWS_ENTRY_KEYS = (
     "upload_timestamp",
     "release_timestamp",
 )
+PAK_FOLDER = "ShooterGame/Content/Paks"
 VALID_WIN_BRANCHES = ("ares", "pbe", "release")
 
 
@@ -196,6 +197,17 @@ class ResolvedTarget:
     manifest_id: str
     manifest_path: Path
     entry: dict[str, Any] | None
+
+
+def find_pak_folder(paths: Iterable[str]) -> str | None:
+    """Return the game's pak folder if the build has one. Engine tools ship their own .pak files elsewhere."""
+    return PAK_FOLDER if any(p.startswith(f"{PAK_FOLDER}/") for p in paths) else None
+
+
+def mount_folder_name(target: ResolvedTarget) -> str:
+    """Name a mounted build '13.11', so FModel keeps separate settings per game version."""
+    version = target.entry.get("version", "") if target.entry else ""
+    return ".".join(version.split(".")[:2]) or target.manifest_id
 
 
 class ManifestIndex:

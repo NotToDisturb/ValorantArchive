@@ -4,6 +4,7 @@ import json
 import os
 import platform
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 from typing import Annotated, Optional
@@ -21,7 +22,7 @@ from valorant_archive.config import (
     render_config_toml,
 )
 from valorant_archive.engine import get_engine_settings
-from valorant_archive.index import ManifestIndex, parse_shipping_version
+from valorant_archive.index import ManifestIndex, find_pak_folder, mount_folder_name, parse_shipping_version
 from valorant_archive.ops import (
     SHIPPING_EXE_REL,
     rename_manifest,
@@ -31,7 +32,7 @@ from valorant_archive.ops import (
     run_manifests,
     run_verify,
 )
-from valorant_archive.rman import CacheLock, CacheLockedError, RmanRunner
+from valorant_archive.rman import CacheLock, CacheLockedError, RmanRunner, pick_drive, to_tool_path, used_drives
 
 app = typer.Typer(
     name="valarchive",
@@ -475,9 +476,13 @@ def mount(
     cfg_path: ConfigOpt = None,
     branch: Annotated[Optional[str], typer.Option("--branch", "-b")] = None,
     platform_filter: Annotated[Optional[str], typer.Option("--platform", "-p")] = None,
+    drive: Annotated[Optional[str], typer.Option("--drive", "-d", help="Drive letter to use, e.g. X.")] = None,
+    no_drive: Annotated[bool, typer.Option("--no-drive", help="Mount in the archive's mounts folder.")] = False,
 ) -> None:
-    """Mount an archived build read-only via rman-mount until Enter or Ctrl+C."""
-    from valorant_archive.rman import to_tool_path
+    """Mount an archived build read-only until Enter or Ctrl+C. On Windows and WSL it gets a temporary drive."""
+    if drive and no_drive:
+        err_console.print("[red]Use either --drive or --no-drive.[/red]")
+        raise typer.Exit(1)
 
     cfg, _ = _get_cfg(cfg_path)
     idx = ManifestIndex(cfg.manifests_json, cfg.consoles_json)
@@ -487,19 +492,39 @@ def mount(
         err_console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
 
+    # Closing the terminal must unmount too, or rman-mount.exe lives on and keeps the letter
+    for name in ("SIGHUP", "SIGTERM"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), signal.default_int_handler)
+
     runner = RmanRunner(cfg)
-    mount_path = cfg.mounts_dir / resolved.manifest_id
+    mount_path: Path | None = None
     try:
-        proc, tool = runner.mount(resolved.manifest_path, mount_path)
-    except (CacheLockedError, RuntimeError, FileNotFoundError, TimeoutError) as exc:
+        use_drive = runner.find_binary("rman-mount").is_windows_exe and not no_drive
+        if drive and not use_drive:
+            raise ValueError("Drive letters need the Windows rman-mount.exe")
+        pak_folder = find_pak_folder(path for _, path, _ in runner.list_files(resolved.manifest_path))
+        if use_drive:
+            letter = pick_drive(drive, used_drives())
+            folder = mount_folder_name(resolved)
+            proc, tool = runner.mount_drive(resolved.manifest_path, letter, folder)
+            root = f"{letter}\\{folder}"
+        else:
+            mount_path = cfg.mounts_dir / resolved.manifest_id
+            proc, tool = runner.mount(resolved.manifest_path, mount_path)
+            root = to_tool_path(mount_path, tool.is_windows_exe)
+    except (CacheLockedError, RuntimeError, ValueError, OSError, subprocess.CalledProcessError) as exc:
         err_console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
 
     ver_label = resolved.entry.get("version", "") if resolved.entry else ""
-    shown_path = to_tool_path(mount_path, tool.is_windows_exe)
-    console.print(f"[green]Mounted[/green] {resolved.manifest_id} {ver_label} at {shown_path}")
+    console.print(f"[green]Mounted[/green] {resolved.manifest_id} {ver_label} at {root}")
+    if pak_folder:
+        console.print("Path for FModel:")
+        separator = "\\" if tool.is_windows_exe else "/"
+        typer.echo(separator.join([root, *pak_folder.split("/")]))
     if tool.is_windows_exe and os.name != "nt":
-        console.print("[dim]WinFSP mounts are visible to Windows apps (Explorer, FModel), not via WSL /mnt.[/dim]")
+        console.print("[dim]Windows apps can see it, WSL can't.[/dim]")
     try:
         input("Press Enter (or Ctrl+C) to unmount: ")
     except (KeyboardInterrupt, EOFError):

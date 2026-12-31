@@ -58,6 +58,16 @@ valarchive diff 13.10 13.11  # Compare files and bundles between two builds
 
 A full archive is large: over 460 GB as of version 13.11.
 
+### Mounting for FModel
+
+On Windows and WSL, `mount` gives the build a temporary drive letter, `V:` if it is free, and prints the path to paste
+into FModel, such as `V:\13.11\ShooterGame\Content\Paks`. FModel refuses mounts inside a normal folder, and it saves its
+settings per path, so the path includes the game version.
+
+`--drive X` picks the letter. `--no-drive` mounts in the archive's `mounts` folder instead.
+The letter is freed on unmount, and when the terminal closes. If `valarchive` itself is killed, the letter stays until you end
+`rman-mount.exe` in the Task Manager.
+
 ### Configuration
 
 Run `valarchive config --init` to write a config file, or set `VALARCHIVE_*` environment variables.

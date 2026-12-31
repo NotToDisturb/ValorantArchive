@@ -14,11 +14,14 @@ from valorant_archive.engine import get_engine_settings
 from valorant_archive.index import (
     ARES_CORE_MARKER,
     ManifestIndex,
+    ResolvedTarget,
+    find_pak_folder,
+    mount_folder_name,
     parse_shipping_version,
     read_manifest_id,
 )
 from valorant_archive.ops import check_rbun_part, rename_manifest, run_verify
-from valorant_archive.rman import CacheLock, CacheLockedError, to_tool_path
+from valorant_archive.rman import CacheLock, CacheLockedError, pick_drive, to_tool_path
 
 
 def _make_manifest(path: Path, manifest_id: str) -> None:
@@ -248,3 +251,32 @@ def test_published_index_is_valid() -> None:
     assert versions and all(versions) and len(versions) == len(set(versions))
     ue = json.loads(UE_VERSIONS_JSON.read_text(encoding="utf-8"))
     assert ue["order"] == list(ue["data"])
+
+
+def test_pick_drive() -> None:
+    assert pick_drive(None, {"C", "F"}) == "V:"
+    assert pick_drive(None, {"C", "V"}) == "W:"
+    assert pick_drive("x", {"C"}) == "X:"
+    assert pick_drive("X:\\", {"C"}) == "X:"
+    for bad, used in (("c", {"C"}), ("XY", set()), ("", set())):
+        with pytest.raises(ValueError):
+            pick_drive(bad, used)
+    with pytest.raises(ValueError):
+        pick_drive(None, set("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+
+
+def test_find_pak_folder_skips_engine_paks() -> None:
+    engine = "Engine/Programs/CrashReportClient/Content/Paks/CrashReportClient.pak"
+    assert find_pak_folder([engine, "ShooterGame/Content/Paks/a.pak"]) == "ShooterGame/Content/Paks"
+    assert find_pak_folder([engine]) is None
+
+
+def test_mount_folder_name() -> None:
+    path = Path("x.manifest")
+    assert mount_folder_name(ResolvedTarget("ID", path, {"version": "13.11.00.6022148"})) == "13.11"
+    assert mount_folder_name(ResolvedTarget("ID", path, None)) == "ID"
+
+
+def test_mount_rejects_drive_with_no_drive() -> None:
+    res = CliRunner().invoke(app, ["mount", "13.11", "--drive", "X", "--no-drive"])
+    assert res.exit_code == 1

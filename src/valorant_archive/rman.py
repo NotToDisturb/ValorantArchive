@@ -7,6 +7,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,8 @@ from typing import Sequence
 from valorant_archive.config import ArchiveConfig, is_wsl
 
 WSL_MNT_RE = re.compile(r"^/mnt/([a-zA-Z])(?:/(.*))?$")
+# FModel saves settings per path, so the same letter comes first every time
+DRIVE_PREFERENCE = "VWXYZUTSRQPONMLKJIHGFED"
 
 
 def to_tool_path(path: Path | str, use_windows_paths: bool) -> str:
@@ -37,6 +40,34 @@ def to_tool_path(path: Path | str, use_windows_paths: bool) -> str:
         check=True,
     )
     return proc.stdout.strip()
+
+
+def used_drives() -> set[str]:
+    """Letters of the drives Windows has now. Works from Windows and WSL."""
+    proc = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-Command", "[IO.Directory]::GetLogicalDrives()"],
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        text=True,
+        check=True,
+    )
+    return {line.strip()[0].upper() for line in proc.stdout.splitlines() if line.strip()}
+
+
+def pick_drive(requested: str | None, used: set[str]) -> str:
+    """Return a free drive such as 'V:', or the requested one if it is free."""
+    if requested is None:
+        letter = next((c for c in DRIVE_PREFERENCE if c not in used), None)
+        if letter is None:
+            raise ValueError("No free drive letter")
+        return f"{letter}:"
+    match = re.fullmatch(r"([A-Za-z]):?\\?", requested)
+    if match is None:
+        raise ValueError(f"'{requested}' is not a drive letter")
+    letter = match[1].upper()
+    if letter in used:
+        raise ValueError(f"Drive {letter}: is already in use")
+    return f"{letter}:"
 
 
 def _pid_alive(pid: int) -> bool:
@@ -283,7 +314,23 @@ class RmanRunner:
         )
         return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
-    def mount(self, manifest_path: Path, mount_path: Path) -> tuple[subprocess.Popen[bytes], ToolBinary]:
+    def mount_drive(
+        self, manifest_path: Path, drive: str, folder: str
+    ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
+        """Mount a build at <drive>\\<folder>. Windows frees the letter when rman-mount ends, even if it crashes.
+
+        FModel refuses folder links, but the root of a drive is not one.
+        """
+        with tempfile.TemporaryDirectory(prefix="valarchive_mount_") as tmp:
+            # --with-prefix names the folder after the manifest file
+            named = Path(tmp) / f"{folder}.manifest"
+            shutil.copyfile(manifest_path, named)
+            return self.mount(named, drive, extra_args=["--with-prefix"])
+
+    def mount(
+        self, manifest_path: Path, target: Path | str, extra_args: Sequence[str] = ()
+    ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
+        """Mount a build at a folder, or at a Windows drive given as text such as 'V:'."""
         active = CacheLock.read_active(self.cfg.lock_file)
         if active is not None:
             raise CacheLockedError(
@@ -291,17 +338,19 @@ class RmanRunner:
                 f"(pid {active.get('pid')})."
             )
         tool = self.find_binary("rman-mount")
-        if not tool.is_windows_exe:
-            mount_path.mkdir(parents=True, exist_ok=True)
+        if isinstance(target, Path):
+            (target.parent if tool.is_windows_exe else target).mkdir(parents=True, exist_ok=True)
+            output_arg = to_tool_path(target, tool.is_windows_exe)
         else:
-            mount_path.parent.mkdir(parents=True, exist_ok=True)
+            output_arg = target
 
         cmd = [
             str(tool.path),
             "--cache",
             to_tool_path(self.cfg.cache_bundle, tool.is_windows_exe),
             "--cache-readonly",
-            to_tool_path(mount_path, tool.is_windows_exe),
+            *extra_args,
+            output_arg,
             to_tool_path(manifest_path, tool.is_windows_exe),
         ]
         kwargs: dict = {
@@ -322,6 +371,7 @@ class RmanRunner:
                 if b"The service rman-mount has been started." in line:
                     return proc, tool
         else:
+            mount_path = Path(target)
             deadline = time.monotonic() + 30.0
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
@@ -333,7 +383,7 @@ class RmanRunner:
             self.unmount(proc, tool, mount_path)
             raise TimeoutError(f"Timed out waiting for FUSE mount at {mount_path}")
 
-    def unmount(self, proc: subprocess.Popen[bytes], tool: ToolBinary, mount_path: Path) -> None:
+    def unmount(self, proc: subprocess.Popen[bytes], tool: ToolBinary, mount_path: Path | None = None) -> None:
         if proc.poll() is None:
             if os.name == "nt":
                 proc.send_signal(signal.CTRL_BREAK_EVENT)
@@ -350,5 +400,5 @@ class RmanRunner:
                     proc.wait()
         if not tool.is_windows_exe and os.name == "posix" and not is_wsl():
             fusermount = shutil.which("fusermount3") or shutil.which("fusermount")
-            if fusermount and mount_path.exists():
+            if fusermount and mount_path is not None and mount_path.exists():
                 subprocess.run([fusermount, "-u", str(mount_path)], stderr=subprocess.DEVNULL)
