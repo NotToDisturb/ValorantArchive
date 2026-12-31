@@ -316,7 +316,7 @@ def test_mount_prefixed_passes_multiple_manifests(tmp_path: Path, monkeypatch: p
 
     captured: dict = {}
 
-    def fake_mount(self, manifest_path, target, extra_args=()):
+    def fake_mount(self, manifest_path, target, extra_args=(), *, cdn=False, cache_path=None):
         captured["names"] = [p.name for p in manifest_path]
         captured["contents"] = [p.read_bytes() for p in manifest_path]
         captured["target"] = target
@@ -332,3 +332,86 @@ def test_mount_prefixed_passes_multiple_manifests(tmp_path: Path, monkeypatch: p
         "target": "V:",
         "extra_args": ["--with-prefix"],
     }
+
+
+def test_index_resolve_fetches_missing_manifest_on_demand(tmp_path: Path) -> None:
+    mjson = tmp_path / "manifests.json"
+    cjson = tmp_path / "consoles.json"
+    mdir = tmp_path / "archive" / "manifests"
+    fetch_dir = tmp_path / "cache" / "manifests"
+
+    idx = ManifestIndex(mjson, cjson)
+    idx.merge(
+        [
+            {
+                "manifest": "1559405B13B67E2B",
+                "branch": "release",
+                "version": "13.11.00.6022148",
+                "date": "Nov 24 2026",
+                "upload_timestamp": 1795486796,
+                "release_timestamp": 0,
+                "platform": "windows",
+            }
+        ]
+    )
+    idx.save()
+
+    calls: list[str] = []
+
+    def fake_fetch(mid: str, dest: Path) -> None:
+        calls.append(mid)
+        _make_manifest(dest, mid)
+
+    reloaded = ManifestIndex(mjson, cjson)
+    first = reloaded.resolve("13.11", mdir, fetch_to=fetch_dir, fetch_fn=fake_fetch)
+    second = reloaded.resolve("13.11", mdir, fetch_to=fetch_dir, fetch_fn=fake_fetch)
+    assert first.manifest_path == fetch_dir / "1559405B13B67E2B.manifest"
+    assert second.manifest_path == first.manifest_path
+    assert calls == ["1559405B13B67E2B"]
+
+
+def test_rman_mount_cdn_mode_skips_lock_and_uses_cdn_args(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    from valorant_archive.config import ArchiveConfig
+    from valorant_archive.rman import RmanRunner, ToolBinary
+
+    manifest = tmp_path / "13.11.manifest"
+    manifest.write_bytes(b"RMAN")
+    cfg = ArchiveConfig(archive_dir=tmp_path / "missing", index_dir=tmp_path)
+    with CacheLock(cfg.lock_file, command="bundles"):
+        seen_cmds: list[list[str]] = []
+
+        class FakeProc:
+            def __init__(self, cmd, **kwargs):
+                seen_cmds.append(cmd)
+                self.stderr = io.BytesIO(b"The service rman-mount has been started.\n")
+
+            def poll(self):
+                return None
+
+        monkeypatch.setattr(RmanRunner, "find_binary", lambda self, name: ToolBinary(Path("rman-mount.exe"), True))
+        monkeypatch.setattr("valorant_archive.rman.to_tool_path", lambda p, win: str(p))
+        monkeypatch.setattr("valorant_archive.rman.subprocess.Popen", FakeProc)
+
+        runner = RmanRunner(cfg)
+        runner.mount(manifest, "V:", cdn=True)
+        cache_bundle = tmp_path / "cdn_cache" / "cache.bundle"
+        runner.mount(manifest, "V:", cdn=True, cache_path=cache_bundle)
+
+    assert seen_cmds[0] == [
+        "rman-mount.exe",
+        "--cdn",
+        cfg.cdn_url,
+        "V:",
+        str(manifest),
+    ]
+    assert seen_cmds[1] == [
+        "rman-mount.exe",
+        "--cdn",
+        cfg.cdn_url,
+        "--cache",
+        str(cache_bundle),
+        "V:",
+        str(manifest),
+    ]
+    assert cache_bundle.parent.is_dir()

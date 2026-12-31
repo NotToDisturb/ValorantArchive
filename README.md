@@ -36,6 +36,16 @@ Each key in `data` is the first game version that uses those settings. `order` l
 
 ## CLI
 
+You do not need a local archive to mount a build. Install `valarchive` directly from GitHub, install
+[WinFSP](https://winfsp.dev/) (Windows) and put the [`rman`](https://github.com/moonshadow565/rman) tools on `PATH`:
+
+```bash
+uv tool install git+https://github.com/NotToDisturb/ValorantArchive
+valarchive mount 13.11 --cdn
+```
+
+Or run from a local clone:
+
 ```bash
 git clone https://github.com/NotToDisturb/ValorantArchive
 uv tool install --editable ./ValorantArchive
@@ -52,11 +62,12 @@ valarchive info 13.11        # Look up a version or manifest ID
 valarchive sync --dry-run    # Preview index and manifest updates
 valarchive sync              # Update the index, manifests and bundles
 valarchive verify            # Check cache parts, manifest headers and the index
+valarchive mount 13.11 --cdn # Mount directly from Riot's CDN (no local archive needed)
 valarchive mount 08.08 13.11 # Mount one or more builds read-only until Enter or Ctrl+C
 valarchive diff 13.10 13.11  # Compare files and bundles between two builds
 ```
 
-A full archive is large: over 460 GB as of version 13.11.
+A full local archive is large: over 460 GB as of version 13.11.
 
 ### Mounting for FModel
 
@@ -65,7 +76,10 @@ into FModel, such as `V:\13.11\ShooterGame\Content\Paks`. Pass multiple versions
 mount them together on the same drive. FModel refuses mounts inside a normal folder, and it saves its settings per path,
 so each build gets its own version folder.
 
-`--drive X` picks the letter. `--no-drive` mounts in the archive's `mounts` folder instead.
+If no local cache exists (or you pass `--cdn`), `mount` fetches the `.manifest` file on demand and streams chunks
+directly from Riot's CDN. Pass `--cdn-cache path/to/cache.bundle` to keep downloaded chunks locally for faster re-reads.
+
+`--drive X` picks the letter. `--no-drive` mounts in a folder instead.
 The letter is freed on unmount, and when the terminal closes. If `valarchive` itself is killed, the letter stays until you end
 `rman-mount.exe` in the Task Manager.
 

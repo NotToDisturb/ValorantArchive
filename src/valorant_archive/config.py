@@ -26,9 +26,28 @@ def default_config_path() -> Path:
     return base / "valarchive" / "config.toml"
 
 
+def default_cache_dir() -> Path:
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+        return base / "valarchive"
+    base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    return base / "valarchive"
+
+
+def _default_index_dir() -> Path:
+    # Prefer the repository checkout's data/ when running from source or an editable install
+    repo_data = Path(__file__).resolve().parents[2] / "data"
+    if (repo_data / "manifests.json").is_file():
+        return repo_data
+    # Fall back to the data files bundled inside non-editable / uvx installs
+    pkg_data = Path(__file__).resolve().parent / "data"
+    if (pkg_data / "manifests.json").is_file():
+        return pkg_data
+    return repo_data
+
+
 def _default_paths() -> dict[str, Path]:
-    # The index lives in this repository, next to src/
-    index_dir = Path(__file__).resolve().parents[2] / "data"
+    index_dir = _default_index_dir()
     if os.name == "nt":
         archive_dir, rman_dir = Path("F:/game_files/valorant"), Path("F:/tooling/rman")
     elif is_wsl():

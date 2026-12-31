@@ -315,7 +315,12 @@ class RmanRunner:
         return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
     def mount_prefixed(
-        self, builds: Sequence[tuple[Path, str]], target: Path | str
+        self,
+        builds: Sequence[tuple[Path, str]],
+        target: Path | str,
+        *,
+        cdn: bool = False,
+        cache_path: Path | None = None,
     ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
         """Mount one or more builds at <target>\\<folder>. Windows frees a drive letter when rman-mount ends.
 
@@ -330,27 +335,50 @@ class RmanRunner:
                 named = Path(tmp) / f"{folder}.manifest"
                 shutil.copyfile(manifest_path, named)
                 named_paths.append(named)
-            return self.mount(named_paths, target, extra_args=["--with-prefix"])
+            return self.mount(
+                named_paths,
+                target,
+                extra_args=["--with-prefix"],
+                cdn=cdn,
+                cache_path=cache_path,
+            )
 
     def mount_drive(
-        self, manifest_path: Path, drive: str, folder: str
+        self,
+        manifest_path: Path,
+        drive: str,
+        folder: str,
+        *,
+        cdn: bool = False,
+        cache_path: Path | None = None,
     ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
         """Mount a single build at <drive>\\<folder>."""
-        return self.mount_prefixed([(manifest_path, folder)], drive)
+        return self.mount_prefixed([(manifest_path, folder)], drive, cdn=cdn, cache_path=cache_path)
 
     def mount(
-        self, manifest_path: Path | Sequence[Path], target: Path | str, extra_args: Sequence[str] = ()
+        self,
+        manifest_path: Path | Sequence[Path],
+        target: Path | str,
+        extra_args: Sequence[str] = (),
+        *,
+        cdn: bool = False,
+        cache_path: Path | None = None,
     ) -> tuple[subprocess.Popen[bytes], ToolBinary]:
         """Mount one or more builds at a folder, or at a Windows drive given as text such as 'V:'."""
         paths = [manifest_path] if isinstance(manifest_path, Path) else list(manifest_path)
         if not paths:
             raise ValueError("At least one manifest path is required")
-        active = CacheLock.read_active(self.cfg.lock_file)
-        if active is not None:
-            raise CacheLockedError(
-                f"Cannot mount while '{active.get('command')}' holds the cache lock "
-                f"(pid {active.get('pid')})."
-            )
+        if not cdn:
+            active = CacheLock.read_active(self.cfg.lock_file)
+            if active is not None:
+                raise CacheLockedError(
+                    f"Cannot mount while '{active.get('command')}' holds the cache lock "
+                    f"(pid {active.get('pid')})."
+                )
+            if not self.cfg.cache_bundle.is_file():
+                raise FileNotFoundError(
+                    f"Local cache not found at {self.cfg.cache_bundle}. Pass --cdn to stream from Riot's CDN."
+                )
         tool = self.find_binary("rman-mount")
         if isinstance(target, Path):
             (target.parent if tool.is_windows_exe else target).mkdir(parents=True, exist_ok=True)
@@ -358,11 +386,22 @@ class RmanRunner:
         else:
             output_arg = target
 
+        source_args: list[str]
+        if cdn:
+            source_args = ["--cdn", self.cfg.cdn_url]
+            if cache_path is not None:
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                source_args.extend(["--cache", to_tool_path(cache_path, tool.is_windows_exe)])
+        else:
+            source_args = [
+                "--cache",
+                to_tool_path(self.cfg.cache_bundle, tool.is_windows_exe),
+                "--cache-readonly",
+            ]
+
         cmd = [
             str(tool.path),
-            "--cache",
-            to_tool_path(self.cfg.cache_bundle, tool.is_windows_exe),
-            "--cache-readonly",
+            *source_args,
             *extra_args,
             output_arg,
             *(to_tool_path(p, tool.is_windows_exe) for p in paths),

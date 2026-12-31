@@ -14,8 +14,11 @@ from rich.console import Console
 from rich.table import Table
 
 from valorant_archive import __version__
+from urllib.error import URLError
+
 from valorant_archive.config import (
     ArchiveConfig,
+    default_cache_dir,
     default_config_path,
     is_wsl,
     load_config,
@@ -25,6 +28,7 @@ from valorant_archive.engine import get_engine_settings
 from valorant_archive.index import ManifestIndex, find_pak_folder, mount_folder_names, parse_shipping_version
 from valorant_archive.ops import (
     SHIPPING_EXE_REL,
+    download_manifest_file,
     rename_manifest,
     run_bundles,
     run_diff,
@@ -480,24 +484,49 @@ def mount(
     branch: Annotated[Optional[str], typer.Option("--branch", "-b")] = None,
     platform_filter: Annotated[Optional[str], typer.Option("--platform", "-p")] = None,
     drive: Annotated[Optional[str], typer.Option("--drive", "-d", help="Drive letter to use, e.g. X.")] = None,
-    no_drive: Annotated[bool, typer.Option("--no-drive", help="Mount in the archive's mounts folder.")] = False,
+    no_drive: Annotated[bool, typer.Option("--no-drive", help="Mount in a folder instead of a drive letter.")] = False,
+    cdn: Annotated[
+        bool,
+        typer.Option("--cdn", help="Stream chunks from Riot's CDN instead of the local cache."),
+    ] = False,
+    cdn_cache: Annotated[
+        Optional[Path],
+        typer.Option("--cdn-cache", help="Optional local cache bundle file to store chunks downloaded from CDN."),
+    ] = None,
 ) -> None:
-    """Mount one or more archived builds read-only until Enter or Ctrl+C. On Windows and WSL they share one drive."""
+    """Mount one or more builds read-only until Enter or Ctrl+C. Streams from Riot's CDN if no local cache exists."""
     if drive and no_drive:
         err_console.print("[red]Use either --drive or --no-drive.[/red]")
         raise typer.Exit(1)
 
     cfg, _ = _get_cfg(cfg_path)
+    use_cdn = cdn or cdn_cache is not None or not cfg.cache_bundle.is_file()
+    if use_cdn and not cdn and cdn_cache is None:
+        console.print("[yellow]No local cache found; streaming from Riot CDN.[/yellow]")
+
     idx = ManifestIndex(cfg.manifests_json, cfg.consoles_json)
+    fetch_to = default_cache_dir() / "manifests" if use_cdn else None
+
+    def _fetch_manifest(mid: str, dest: Path) -> None:
+        console.print(f"[dim]Downloading manifest {mid}...[/dim]")
+        download_manifest_file(mid, dest, cfg.cdn_url)
+
     resolved_list = []
     seen_ids: set[str] = set()
     try:
         for target in targets:
-            res = idx.resolve(target, cfg.manifests_dir, branch=branch, platform=platform_filter)
+            res = idx.resolve(
+                target,
+                cfg.manifests_dir,
+                branch=branch,
+                platform=platform_filter,
+                fetch_to=fetch_to,
+                fetch_fn=_fetch_manifest if use_cdn else None,
+            )
             if res.manifest_id not in seen_ids:
                 seen_ids.add(res.manifest_id)
                 resolved_list.append(res)
-    except (LookupError, FileNotFoundError) as exc:
+    except (LookupError, FileNotFoundError, URLError, ValueError, OSError) as exc:
         err_console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
 
@@ -508,6 +537,7 @@ def mount(
 
     runner = RmanRunner(cfg)
     mount_path: Path | None = None
+    mounts_root = default_cache_dir() / "mounts" if (use_cdn and not cfg.archive_dir.exists()) else cfg.mounts_dir
     folders = mount_folder_names(resolved_list)
     try:
         use_drive = runner.find_binary("rman-mount").is_windows_exe and not no_drive
@@ -519,19 +549,19 @@ def mount(
         if use_drive:
             letter = pick_drive(drive, used_drives())
             builds = [(r.manifest_path, folder) for r, folder in zip(resolved_list, folders)]
-            proc, tool = runner.mount_prefixed(builds, letter)
+            proc, tool = runner.mount_prefixed(builds, letter, cdn=use_cdn, cache_path=cdn_cache)
             mount_root = letter
             roots = [f"{letter}\\{folder}" for folder in folders]
         elif len(resolved_list) == 1:
-            mount_path = cfg.mounts_dir / resolved_list[0].manifest_id
-            proc, tool = runner.mount(resolved_list[0].manifest_path, mount_path)
+            mount_path = mounts_root / resolved_list[0].manifest_id
+            proc, tool = runner.mount(resolved_list[0].manifest_path, mount_path, cdn=use_cdn, cache_path=cdn_cache)
             mount_root = to_tool_path(mount_path, tool.is_windows_exe)
             roots = [mount_root]
         else:
             dir_name = "_".join(folders[:3]) if len(folders) <= 3 else f"{'_'.join(folders[:3])}+{len(folders) - 3}"
-            mount_path = cfg.mounts_dir / dir_name
+            mount_path = mounts_root / dir_name
             builds = [(r.manifest_path, folder) for r, folder in zip(resolved_list, folders)]
-            proc, tool = runner.mount_prefixed(builds, mount_path)
+            proc, tool = runner.mount_prefixed(builds, mount_path, cdn=use_cdn, cache_path=cdn_cache)
             mount_root = to_tool_path(mount_path, tool.is_windows_exe)
             sep = "\\" if tool.is_windows_exe else "/"
             roots = [f"{mount_root}{sep}{folder}" for folder in folders]
@@ -539,12 +569,13 @@ def mount(
         err_console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
 
+    source_tag = " [cyan](CDN)[/cyan]" if use_cdn else ""
     if len(resolved_list) == 1:
         res = resolved_list[0]
         ver_label = res.entry.get("version", "") if res.entry else ""
-        console.print(f"[green]Mounted[/green] {res.manifest_id} {ver_label} at {roots[0]}")
+        console.print(f"[green]Mounted[/green]{source_tag} {res.manifest_id} {ver_label} at {roots[0]}")
     else:
-        console.print(f"[green]Mounted[/green] {len(resolved_list)} builds at {mount_root}")
+        console.print(f"[green]Mounted[/green]{source_tag} {len(resolved_list)} builds at {mount_root}")
         for res, root in zip(resolved_list, roots):
             ver_label = res.entry.get("version", "") if res.entry else ""
             console.print(f"  {res.manifest_id} {ver_label} -> {root}")

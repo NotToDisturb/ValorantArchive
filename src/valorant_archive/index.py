@@ -6,7 +6,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 from urllib.request import Request, urlopen
 
 USER_AGENT = "valarchive/0.1"
@@ -280,12 +280,37 @@ class ManifestIndex:
                 added.append(entry)
         return added
 
+    def _find_or_fetch_manifest(
+        self,
+        mid: str,
+        manifests_dir: Path,
+        folder: str | None,
+        fetch_to: Path | None,
+        fetch_fn: Callable[[str, Path], None] | None,
+    ) -> Path | None:
+        if folder:
+            cand = manifests_dir / folder / f"{mid}.manifest"
+            if cand.is_file():
+                return cand
+        for cand in manifests_dir.glob(f"*/{mid}.manifest"):
+            return cand
+        if fetch_to is not None:
+            cached = fetch_to / f"{mid}.manifest"
+            if cached.is_file():
+                return cached
+            if fetch_fn is not None:
+                fetch_fn(mid, cached)
+                return cached
+        return None
+
     def resolve(
         self,
         target: str,
         manifests_dir: Path,
         branch: str | None = None,
         platform: str | None = None,
+        fetch_to: Path | None = None,
+        fetch_fn: Callable[[str, Path], None] | None = None,
     ) -> ResolvedTarget:
         as_path = Path(target)
         if as_path.is_file():
@@ -296,15 +321,11 @@ class ManifestIndex:
         if MANIFEST_ID_RE.fullmatch(target):
             mid = target.upper()
             entry = next((e for e in self.all_entries() if e["manifest"].upper() == mid), None)
-            if entry is not None:
-                folder = manifest_folder_for(entry)
-                if folder:
-                    cand = manifests_dir / folder / f"{mid}.manifest"
-                    if cand.is_file():
-                        return ResolvedTarget(manifest_id=mid, manifest_path=cand, entry=entry)
-            for cand in manifests_dir.glob(f"*/{mid}.manifest"):
-                return ResolvedTarget(manifest_id=mid, manifest_path=cand, entry=entry)
-            raise FileNotFoundError(f"Manifest {mid} not found in {manifests_dir}")
+            folder = manifest_folder_for(entry) if entry is not None else None
+            mpath = self._find_or_fetch_manifest(mid, manifests_dir, folder, fetch_to, fetch_fn)
+            if mpath is None:
+                raise FileNotFoundError(f"Manifest {mid} not found in {manifests_dir}")
+            return ResolvedTarget(manifest_id=mid, manifest_path=mpath, entry=entry)
 
         pool = self.all_entries()
         if branch:
@@ -341,7 +362,8 @@ class ManifestIndex:
         folder = manifest_folder_for(entry)
         if not folder:
             raise LookupError(f"Unknown folder for {entry['manifest']} ({entry['branch']})")
-        mpath = manifests_dir / folder / f"{entry['manifest']}.manifest"
-        if not mpath.is_file():
-            raise FileNotFoundError(f"Manifest file missing on disk: {mpath}")
+        mpath = self._find_or_fetch_manifest(entry["manifest"], manifests_dir, folder, fetch_to, fetch_fn)
+        if mpath is None:
+            expected = manifests_dir / folder / f"{entry['manifest']}.manifest"
+            raise FileNotFoundError(f"Manifest file missing on disk: {expected}")
         return ResolvedTarget(manifest_id=entry["manifest"], manifest_path=mpath, entry=entry)

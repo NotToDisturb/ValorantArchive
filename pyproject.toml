@@ -26,5 +26,10 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/valorant_archive"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"data/manifests.json" = "valorant_archive/data/manifests.json"
+"data/consoles.json" = "valorant_archive/data/consoles.json"
+"data/ue_versions.json" = "valorant_archive/data/ue_versions.json"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
