@@ -32,7 +32,7 @@ Each key in `data` is the first game version that uses those settings. `order` l
 | `unreal_engine` | `str` | The Unreal Engine version |
 | `umodel` | `str` or `null` | The `game` argument for [this UModel fork](https://github.com/NotToDisturb/UEViewer), `null` if unsupported |
 | `fmodel` | `str` | The `UE Versions` value to select in FModel |
-| `fmodel_options` | `dict` | The JSON to paste into FModel's `Options`. Needs a CUE4Parse build that knows these options |
+| `fmodel_options` | `dict` | The JSON to paste into FModel's `Options`. Use with [ValorantFModel](https://github.com/NotToDisturb/ValorantFModel) |
 
 ## CLI
 
